@@ -1,0 +1,150 @@
+services:
+  # === MICROSERVICES ===
+  orders-api:
+    build: ./services/orders-api
+    ports:
+      - "3001:3000"
+    environment:
+      - NODE_ENV=development
+      - PAYMENTS_API_URL=http://payments-api:3000
+      - INVENTORY_API_URL=http://inventory-api:3000
+      - CHAOS_CONTROLLER_URL=http://chaos-controller:8080
+      - OTEL_EXPORTER_JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      - payments-api
+      - inventory-api
+      - jaeger
+      - prometheus
+    networks:
+      - chaos-net
+
+  payments-api:
+    build: ./services/payments-api
+    ports:
+      - "3002:3000"
+    environment:
+      - NODE_ENV=development
+      - OTEL_EXPORTER_JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      - jaeger
+      - prometheus
+    networks:
+      - chaos-net
+
+  inventory-api:
+    build: ./services/inventory-api
+    ports:
+      - "3003:3000"
+    environment:
+      - NODE_ENV=development
+      - OTEL_EXPORTER_JAEGER_ENDPOINT=http://jaeger:14268/api/traces
+    depends_on:
+      - jaeger
+      - prometheus
+    networks:
+      - chaos-net
+
+  # === CHAOS ENGINEERING ===
+  chaos-controller:
+    build: ./chaos-controller
+    ports:
+      - "8080:8080"
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    user: "0:0"  # Run as root to access Docker socket
+    networks:
+      - chaos-net
+    privileged: true
+
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.5.0
+    ports:
+      - "8474:8474"
+    networks:
+      - chaos-net
+
+  # === OBSERVABILIDADE ===
+  jaeger:
+    image: jaegertracing/all-in-one:1.45
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - chaos-net
+
+  prometheus:
+    image: prom/prometheus:v2.45.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    networks:
+      - chaos-net
+
+  grafana:
+    image: grafana/grafana:10.0.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards
+    networks:
+      - chaos-net
+
+  # === FRONTEND ===
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "3010:3000"
+    environment:
+      - NEXT_PUBLIC_ORDERS_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_CHAOS_CONTROLLER_URL=http://localhost:8080
+      - NEXT_PUBLIC_INVENTORY_API_URL=http://localhost:3003
+      - NEXT_PUBLIC_PAYMENTS_API_URL=http://localhost:3002
+      - ORDERS_API_URL=http://orders-api:3000
+      - CHAOS_CONTROLLER_URL=http://chaos-controller:8080
+      - INVENTORY_API_URL=http://inventory-api:3000
+      - PAYMENTS_API_URL=http://payments-api:3000
+      - GRAFANA_URL=http://grafana:3000
+    depends_on:
+      - orders-api
+      - chaos-controller
+    networks:
+      - chaos-net
+
+  # === LOAD TESTING ===
+  k6:
+    image: grafana/k6:0.47.0
+    ports:
+      - "6565:6565"
+    environment:
+      - K6_WEB_DASHBOARD=true
+      - K6_WEB_DASHBOARD_EXPORT=html-report.html
+      - BASE_URL=http://orders-api:3000
+      - CHAOS_CONTROLLER_URL=http://chaos-controller:8080
+    volumes:
+      - ./load-generator:/scripts
+      - ./reports:/reports
+    networks:
+      - chaos-net
+    profiles:
+      - load-testing
+
+networks:
+  chaos-net:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -1,0 +1,46 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  # - "first_rules.yml"
+  # - "second_rules.yml"
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Orders API
+  - job_name: 'orders-api'
+    static_configs:
+      - targets: ['orders-api:3000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  # Payments API
+  - job_name: 'payments-api'
+    static_configs:
+      - targets: ['payments-api:3000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  # Inventory API
+  - job_name: 'inventory-api'
+    static_configs:
+      - targets: ['inventory-api:3000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  # Chaos Controller
+  - job_name: 'chaos-controller'
+    static_configs:
+      - targets: ['chaos-controller:8080']
+    metrics_path: '/metrics'
+    scrape_interval: 10s
+
+  # Node Exporter (if we add it later)
+  # - job_name: 'node-exporter'
+  #   static_configs:
+  #     - targets: ['node-exporter:9100']
