@@ -54,7 +54,7 @@ graph TD
 ### Início Rápido
 ```bash
 # Clone o repositório
-git clone <repo-url>
+git clone https://github.com/MatheusGFritzke/chaos-test
 cd caos
 
 # Iniciar ambiente completo
@@ -279,15 +279,3 @@ curl -X POST http://localhost:8080/emergency-stop
 - [Circuit Breaker Pattern](https://martinfowler.com/bliki/CircuitBreaker.html)
 - [OpenTelemetry](https://opentelemetry.io/)
 - [Grafana Dashboards](https://grafana.com/docs/)
-
-## 🤝 Contribuição
-
-1. Fork o projeto
-2. Crie feature branch (`git checkout -b feature/nova-funcionalidade`)
-3. Commit mudanças (`git commit -m 'Adiciona nova funcionalidade'`)
-4. Push branch (`git push origin feature/nova-funcionalidade`)
-5. Abra Pull Request
-
-## 📄 Licença
-
-MIT License - veja [LICENSE](LICENSE) para detalhes.
